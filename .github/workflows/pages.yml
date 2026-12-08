@@ -13,21 +13,21 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read   # deploy-pages reads the artifact through the Actions API
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Two jobs, as GitHub's Pages starter workflows do: the artifact is finished and listed before deploy asks for it.
+  # In one job, deploy-pages occasionally found 0 artifacts right after the upload ("No artifacts named github-pages").
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/flow-sleuth
           key: flow-sleuth-${{ github.run_id }}
@@ -39,9 +39,17 @@ jobs:
         run: |
           cp skills/flow-sleuth/web/live.html docs/live/index.html
           uv run skills/flow-sleuth/scripts/live.py --snapshot docs/live/live.json || echo "snapshot failed, keeping the committed one"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
